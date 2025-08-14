@@ -43,7 +43,7 @@ public final class MockCameraConnection: CameraConnection {
 
 	private func scheduleShots() {
 		timer?.invalidate()
-		timer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in
+		timer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
 			self?.emitShot()
 		}
 		RunLoop.main.add(timer!, forMode: .common)
@@ -63,20 +63,69 @@ private func generateJPEG(size: CGSize, index: Int) -> Data {
 	#if canImport(UIKit)
 	let renderer = UIGraphicsImageRenderer(size: size)
 	let img = renderer.image { ctx in
-		UIColor.black.setFill()
-		ctx.fill(CGRect(origin: .zero, size: size))
-		let rect = CGRect(x: 40, y: 40, width: size.width - 80, height: size.height - 80)
-		UIColor(hue: CGFloat((index % 360)) / 360.0, saturation: 0.7, brightness: 0.9, alpha: 1).setFill()
-		ctx.fill(rect)
+		// Create a gradient background
+		let colorSpace = CGColorSpaceCreateDeviceRGB()
+		let colors = [
+			UIColor(hue: CGFloat((index % 360)) / 360.0, saturation: 0.3, brightness: 0.9, alpha: 1).cgColor,
+			UIColor(hue: CGFloat((index % 360)) / 360.0, saturation: 0.7, brightness: 0.6, alpha: 1).cgColor
+		]
+		let gradient = CGGradient(colorsSpace: colorSpace, colors: colors as CFArray, locations: [0.0, 1.0])!
+		ctx.cgContext.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: size.width, y: size.height), options: [])
+		
+		// Add some geometric shapes to simulate photo content
+		let shapes = min(5, index)
+		for i in 0..<shapes {
+			let alpha = CGFloat(i + 1) / CGFloat(shapes + 1)
+			UIColor.white.withAlphaComponent(alpha * 0.8).setFill()
+			let rect = CGRect(
+				x: CGFloat(50 + i * 200),
+				y: CGFloat(100 + i * 150),
+				width: 150,
+				height: 100
+			)
+			ctx.fill(rect.intersection(CGRect(origin: .zero, size: size)))
+		}
+		
+		// Add text overlay
 		let attributes: [NSAttributedString.Key: Any] = [
-			.font: UIFont.monospacedSystemFont(ofSize: 64, weight: .bold),
-			.foregroundColor: UIColor.white
+			.font: UIFont.systemFont(ofSize: 48, weight: .bold),
+			.foregroundColor: UIColor.white,
+			.strokeColor: UIColor.black,
+			.strokeWidth: -2
 		]
 		let string = "Shot #\(index)"
-		let s = NSAttributedString(string: string, attributes: attributes)
-		s.draw(in: CGRect(x: 60, y: size.height/2 - 40, width: size.width - 120, height: 80))
+		let text = NSAttributedString(string: string, attributes: attributes)
+		let textSize = text.size()
+		let textRect = CGRect(
+			x: (size.width - textSize.width) / 2,
+			y: size.height - textSize.height - 40,
+			width: textSize.width,
+			height: textSize.height
+		)
+		text.draw(in: textRect)
+		
+		// Add timestamp
+		let timeAttributes: [NSAttributedString.Key: Any] = [
+			.font: UIFont.monospacedSystemFont(ofSize: 24, weight: .medium),
+			.foregroundColor: UIColor.white,
+			.strokeColor: UIColor.black,
+			.strokeWidth: -1
+		]
+		let formatter = DateFormatter()
+		formatter.dateStyle = .none
+		formatter.timeStyle = .medium
+		let timeString = formatter.string(from: Date())
+		let timeText = NSAttributedString(string: timeString, attributes: timeAttributes)
+		let timeSize = timeText.size()
+		let timeRect = CGRect(
+			x: size.width - timeSize.width - 20,
+			y: 20,
+			width: timeSize.width,
+			height: timeSize.height
+		)
+		timeText.draw(in: timeRect)
 	}
-	return img.jpegData(compressionQuality: 0.7) ?? Data()
+	return img.jpegData(compressionQuality: 0.8) ?? Data()
 	#else
 	return Data(repeating: 0xCD, count: 256_000)
 	#endif
